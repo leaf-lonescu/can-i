@@ -72,9 +72,21 @@ function head(url, timeoutMs = 3000) {
           (o) => (wantLogin ? o === wantLogin : !!o));
 
   // 2. "the GPU endpoints are reachable" — the claim behind nine days of "blocking: GPU time".
-  for (const ep of [RHOST + '/queue', RHOST2 + '/queue']) {
-    const r = await head(ep);
+  // DE-DUPED, and it was found in real use rather than in review: I used this to check a claim I
+  // had just made out loud, and it printed TWO green endpoint lines that were the SAME HOST —
+  // because CANI_HOST deliberately overrides CANI_HOST2, so the second was never contacted.
+  // **Two identical PASS lines read as two verified endpoints. That is false coverage** — the exact
+  // sin this tool exists to prevent, sitting inside the tool. The override stays (one variable must
+  // still kill every network probe); what changes is that the report can no longer imply a probe it
+  // did not perform. Unverifiable is not a pass, and neither is unattempted.
+  const eps = [...new Set([RHOST, RHOST2])];
+  for (const ep of eps) {
+    const r = await head(ep + '/queue');
     record('reach render endpoint ' + ep.split('/')[2], r.ok ? 'YES' : 'NO', r.ok ? 'HTTP ' + r.code : r.why);
+  }
+  if (eps.length === 1) {
+    record('probe a SECOND distinct render endpoint', 'COULD NOT CHECK',
+      'CANI_HOST overrode CANI_HOST2 — only one host was contacted');
   }
 
   // 3. "he can reach me privately" — I called this dead at 07:35 on a signature, and was WRONG.
